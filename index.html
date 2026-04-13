@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Productivity Dashboard</title>
+
+<style>
+
+/* RESET */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* BODY */
+body {
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    background: #f1f5f9;
+}
+
+/* SIDEBAR */
+.sidebar {
+    width: 220px;
+    background: #1e293b;
+    color: white;
+    height: 100vh;
+    padding: 20px;
+}
+
+.sidebar h2 {
+    margin-bottom: 30px;
+}
+
+.sidebar p {
+    margin: 15px 0;
+    cursor: pointer;
+}
+
+/* MAIN */
+.main {
+    flex: 1;
+    padding: 30px;
+}
+
+/* HEADER */
+.header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+/* CARD */
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+/* INPUT ROW */
+.row {
+    display: flex;
+    gap: 10px;
+}
+
+.row input, .row select {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+
+/* BUTTONS */
+.btn {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.add { background: #22c55e; color: white; }
+.done { background: #3b82f6; color: white; }
+.delete { background: #ef4444; color: white; }
+
+/* TASK */
+.task {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px;
+    border-bottom: 1px solid #eee;
+}
+
+.completed {
+    text-decoration: line-through;
+    color: gray;
+}
+
+/* PROGRESS */
+.progress {
+    height: 20px;
+    background: #e5e7eb;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.bar {
+    height: 100%;
+    background: #22c55e;
+    width: 0%;
+    color: white;
+    text-align: center;
+}
+
+/* DARK MODE */
+.dark {
+    background: #0f172a;
+    color: white;
+}
+
+.dark .card {
+    background: #1e293b;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+<h2>📊 Dashboard</h2>
+<p>Tasks</p>
+<p>Analytics</p>
+<p onclick="toggleTheme()">🌙 Dark Mode</p>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<div class="header">
+<h1>Productivity Dashboard</h1>
+</div>
+
+<!-- INPUT -->
+<div class="card">
+<div class="row">
+<input type="text" id="task" placeholder="Enter task">
+<input type="date" id="deadline">
+
+<select id="priority">
+<option>High</option>
+<option>Medium</option>
+<option>Low</option>
+</select>
+
+<button class="btn add" onclick="addTask()">Add</button>
+</div>
+</div>
+
+<!-- TASK LIST -->
+<div class="card">
+<h3>Tasks</h3>
+<div id="list"></div>
+</div>
+
+<!-- PROGRESS -->
+<div class="card">
+<h3>Progress</h3>
+<div class="progress">
+<div class="bar" id="bar">0%</div>
+</div>
+</div>
+
+<!-- PIE CHART -->
+<div class="card">
+<h3>Analytics</h3>
+<canvas id="pie" width="200" height="200"></canvas>
+</div>
+
+</div>
+
+<script>
+
+let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+
+/* SAVE */
+function save() {
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+}
+
+/* ADD */
+function addTask() {
+    let name = task.value;
+    let deadline = deadlineInput.value;
+    let priority = prioritySelect.value;
+
+    if(name==="") return alert("Enter task");
+
+    tasks.push({name, deadline, priority, done:false});
+    save();
+    render();
+
+    task.value="";
+}
+
+/* RENDER */
+function render() {
+    list.innerHTML="";
+
+    tasks.forEach((t,i)=>{
+        let div=document.createElement("div");
+        div.className="task";
+
+        let text=document.createElement("span");
+        text.innerHTML=`${t.name} | ${t.priority} | ${t.deadline}`;
+
+        if(t.done) text.classList.add("completed");
+
+        let btns=document.createElement("div");
+
+        let d=document.createElement("button");
+        d.innerText="✔";
+        d.className="btn done";
+        d.onclick=()=>toggle(i);
+
+        let x=document.createElement("button");
+        x.innerText="✖";
+        x.className="btn delete";
+        x.onclick=()=>remove(i);
+
+        btns.append(d,x);
+        div.append(text,btns);
+
+        list.appendChild(div);
+    });
+
+    updateProgress();
+    drawPie();
+}
+
+/* TOGGLE */
+function toggle(i){
+    tasks[i].done=!tasks[i].done;
+    save();
+    render();
+}
+
+/* DELETE */
+function remove(i){
+    tasks.splice(i,1);
+    save();
+    render();
+}
+
+/* PROGRESS */
+function updateProgress(){
+    let done=tasks.filter(t=>t.done).length;
+    let total=tasks.length;
+    let p=total?(done/total)*100:0;
+
+    bar.style.width=p+"%";
+    bar.innerText=Math.round(p)+"%";
+}
+
+/* PIE CHART */
+function drawPie(){
+    let c=pie.getContext("2d");
+    c.clearRect(0,0,200,200);
+
+    let done=tasks.filter(t=>t.done).length;
+    let total=tasks.length;
+
+    let angle=(done/total)*2*Math.PI || 0;
+
+    // done
+    c.fillStyle="green";
+    c.beginPath();
+    c.moveTo(100,100);
+    c.arc(100,100,80,0,angle);
+    c.fill();
+
+    // pending
+    c.fillStyle="red";
+    c.beginPath();
+    c.moveTo(100,100);
+    c.arc(100,100,80,angle,2*Math.PI);
+    c.fill();
+}
+
+/* DARK MODE */
+function toggleTheme(){
+    document.body.classList.toggle("dark");
+}
+
+/* INIT */
+render();
+
+</script>
+
+</body>
+</html>
